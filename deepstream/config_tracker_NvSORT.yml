@@ -1,0 +1,47 @@
+%YAML:1.0
+################################################################################
+# NvMultiObjectTracker config — NvSORT (Kalman + IOU/Mahalanobis association).
+#
+# NvSORT chosen as the default: no appearance/ReID model -> no extra engine, no
+# RGBA frame buffers (lightweight on edge/Jetson), and it is the DeepStream
+# analogue of the ByteTrack-style tracking the OpenCV backend used. For crowded
+# scenes with frequent occlusion + re-entry, switch ll-config-file to the SDK's
+# config_tracker_NvDCF_accuracy.yml or NvDeepSORT (needs a ReID engine).
+#
+# This file is the SDK's documented NvSORT baseline. Tune minDetectorConfidence
+# to your nvinfer pre-cluster-threshold.
+################################################################################
+BaseConfig:
+  minDetectorConfidence: 0.25      # ignore detections below this (match nvinfer)
+
+TargetManagement:
+  enableBboxUnClipping: 1
+  maxTargetsPerStream: 30
+  # [Creation & Termination]
+  minIouDiff4NewTarget: 0.5
+  minTrackerConfidence: 0.2
+  probationAge: 3
+  maxShadowTrackingAge: 30         # frames a lost target is kept for re-association
+  earlyTerminationConfidence: 0.5
+
+TrajectoryManagement:
+  useUniqueID: 0                   # per-stream ids (matches per-source gatekeepers)
+
+DataAssociator:
+  dataAssociatorType: 0
+  associationMatcherType: 1
+  checkClassMatch: 1
+  # [Association Metric: weighted IOU + size similarity]
+  minMatchingScore4Overall: 0.0
+  minMatchingScore4SizeSimilarity: 0.6
+  minMatchingScore4Iou: 0.0
+  matchingScoreWeight4SizeSimilarity: 0.0
+  matchingScoreWeight4Iou: 1.0
+  tentativeDetectorConfidence: 0.2
+
+StateEstimator:
+  stateEstimatorType: 1            # Kalman
+  processNoiseVar4Loc: 2.0
+  processNoiseVar4Size: 1.0
+  processNoiseVar4Vel: 0.1
+  measurementNoiseVar4Detector: 4.0

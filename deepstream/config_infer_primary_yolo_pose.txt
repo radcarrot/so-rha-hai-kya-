@@ -1,0 +1,45 @@
+# Gst-nvinfer config for the primary YOLO-pose detector.
+#
+# Fill the two ===FILL=== paths on the deploy box. The custom-parser library and
+# engine come from building marcoslucianops/DeepStream-Yolo-Pose (or your own
+# YOLO-pose export). That parser attaches the 17 COCO keypoints to each object's
+# mask_params, which sleep_deepstream.py reads.
+#
+# Keep maintain-aspect-ratio=1 + symmetric-padding=1: sleep_deepstream.py's
+# letterbox un-pad (_letterbox_gain_pad) assumes symmetric letterboxing, and the
+# bbox-aspect-ratio posture cue needs undistorted boxes.
+
+[property]
+gpu-id=0
+net-scale-factor=0.0039215697906911373
+model-color-format=0
+# ===FILL===: path to your built TensorRT engine (or onnx-file to build on first run)
+model-engine-file=yolo11s-pose.onnx_b1_gpu0_fp16.engine
+#onnx-file=yolo11s-pose.onnx
+labelfile-path=labels.txt
+# batch-size: set to your stream count (sleep_deepstream.py overrides this property
+# to match --batch-size). H200 has the HBM3e + SM headroom for large batches.
+batch-size=8
+# network-mode: 0=FP32 1=INT8 2=FP16. H200 is Hopper -> FP8 is available and ~2x
+# FP16 throughput: build the TensorRT engine with FP8 (trtexec --fp8, or the
+# DeepStream-Yolo export with --fp8) and keep network-mode=2 here (the engine's
+# precision wins; FP8 falls back to FP16 layers where unsupported). Use FP16 until
+# an FP8 engine is validated for accuracy on CCTV footage.
+network-mode=2
+num-detected-classes=1         ; person
+interval=0
+gie-unique-id=1
+process-mode=1                 ; primary
+network-type=0                 ; detector (boxes); keypoints come via custom parser
+cluster-mode=4                 ; no built-in clustering; parser does NMS
+maintain-aspect-ratio=1
+symmetric-padding=1
+# ===FILL===: the custom YOLO-pose output parser library
+custom-lib-path=nvdsinfer_custom_impl_Yolo_pose/libnvdsinfer_custom_impl_Yolo_pose.so
+parse-bbox-func-name=NvDsInferParseYoloPose
+output-tensor-meta=1
+
+[class-attrs-all]
+pre-cluster-threshold=0.25
+nms-iou-threshold=0.45
+topk=300
